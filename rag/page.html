@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Student performance: ask the project</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --ink:#17212b; --soft:#566370; --line:#d5dde3; --bg:#f3f6f7; --card:#fff; --accent:#0b5c63; --tint:#e2eeee; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; display:flex; flex-direction:column; background:var(--bg); color:var(--ink); font:17px/1.55 "Segoe UI",system-ui,sans-serif; }
+  header, main, form { width:100%; max-width:820px; margin:0 auto; padding:0 20px; }
+  header { padding-top:36px; }
+  h1 { font-size:30px; line-height:1.2; margin:0; letter-spacing:-.01em; text-wrap:balance; }
+  main { flex:1; padding-top:24px; padding-bottom:24px; }
+  button { font:inherit; cursor:pointer; }
+  :focus-visible { outline:3px solid #58a6ad; outline-offset:2px; }
+  .question { margin:28px 0 10px; font-size:20px; font-weight:600; line-height:1.35; overflow-wrap:anywhere; }
+  .answer { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:18px 20px; overflow-wrap:anywhere; }
+  .body { white-space:pre-wrap; }
+  .big { font-size:40px; font-weight:600; line-height:1.15; color:var(--accent); }
+  table { border-collapse:collapse; margin:6px 0; font-variant-numeric:tabular-nums; }
+  th,td { text-align:left; padding:6px 28px 6px 0; border-bottom:1px solid var(--line); }
+  .bar { position:sticky; bottom:0; background:var(--bg); border-top:1px solid var(--line); padding:14px 0; }
+  form { display:flex; gap:10px; }
+  input { flex:1; min-width:0; font:inherit; padding:12px 14px; border:1px solid #93a2ad; border-radius:8px; background:var(--card); color:var(--ink); }
+  form button { padding:12px 22px; border:0; border-radius:8px; background:var(--accent); color:#fff; font-weight:600; }
+  button:disabled { opacity:.55; cursor:default; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Ask the student performance project</h1>
+</header>
+<main>
+  <section id="chat" aria-live="polite"></section>
+</main>
+<div class="bar">
+  <form>
+    <input aria-label="Your question" placeholder="Type a question about the project" maxlength="500" autocomplete="off" autofocus>
+    <button>Ask</button>
+  </form>
+</div>
+<script>
+const chat = document.getElementById("chat"), form = document.querySelector("form"), input = document.querySelector("input");
+const button = form.querySelector("button");
+
+// textContent, never innerHTML: model answers and file text are shown as plain text.
+function add(parent, tag, className, text) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (text !== undefined) el.textContent = text;
+  parent.append(el);
+  return el;
+}
+
+function showNumbers(box, a) {
+  if (a.table) {
+    const t = add(box, "table"), head = add(t, "tr");
+    for (const h of [a.group_by, a.label, "students"]) add(head, "th", "", h);
+    for (const row of a.table) { const tr = add(t, "tr"); for (const v of row) add(tr, "td", "", v); }
+  } else {
+    add(box, "div", "big", a.value);
+    add(box, "div", "", a.label);
+  }
+}
+
+async function ask(question) {
+  button.disabled = true;
+  const heading = add(chat, "div", "question", question), box = add(chat, "div", "answer", "Searching the project...");
+  heading.scrollIntoView({ block: "start" });
+  let a;
+  try {
+    const reply = await fetch("/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }) });
+    a = await reply.json();
+  } catch {
+    a = { kind: "error", answer: "The app is not running. Double-click start.bat, then reload this page." };
+  }
+  box.textContent = "";
+  if (a.kind === "numbers") showNumbers(box, a);
+  else add(box, "div", "body", a.answer);
+  button.disabled = false;
+  heading.scrollIntoView({ block: "start" });
+  input.focus({ preventScroll: true });
+}
+
+form.onsubmit = e => { e.preventDefault(); const q = input.value.trim(); if (q && !button.disabled) { input.value = ""; ask(q); } };
+</script>
+</body>
+</html>
